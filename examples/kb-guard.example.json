@@ -1,0 +1,13 @@
+{
+  "editable": ["."],
+  "readonly": [],
+  "readonly_patterns": ["**/logs/**"],
+  "ignored": [],
+  "global_exclude": [".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build"],
+  "private_paths": [],
+  "protected_move": [],
+  "junction_roots": [],
+  "move_log": null,
+  "hook_repo": ".",
+  "baseline_file": ".kb-guard-baseline.tsv"
+}

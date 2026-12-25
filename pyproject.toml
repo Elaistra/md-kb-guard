@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "md-kb-guard"
+version = "0.1.0"
+description = "Offline Markdown link checking, portable baselines and guarded moves"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+dependencies = []
+
+[project.scripts]
+md-kb-guard = "md_kb_guard.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
