@@ -26,6 +26,23 @@ class CLI(Project):
         self.git("commit", "-qm", "initial")
         self.assertTrue((self.root / ".git/hooks/pre-commit").is_file())
 
+    def test_check_cannot_turn_new_failures_into_baseline_entries(self):
+        self.write("index.md", "[old](missing.md)")
+        self.cli("baseline")
+        baseline = self.root / ".kb-guard-baseline.tsv"
+        original = baseline.read_bytes()
+        self.cli("baseline", "--output", "custom.tsv")
+        self.write("index.md", "[old](missing.md) [new](broken.md)")
+        self.cli("check", "--all", "--output", baseline, code=2)
+        self.assertEqual(baseline.read_bytes(), original)
+        self.cli("check", "--all", "--baseline", "custom.tsv", "--output", "./custom.tsv", code=2)
+        self.assertEqual((self.root / "custom.tsv").read_bytes(), original)
+        self.config(baseline_file="custom.tsv")
+        self.cli("check", "--all", "--format", "json", "--output", "custom.tsv", code=2)
+        self.assertEqual((self.root / "custom.tsv").read_bytes(), original)
+        self.cli("check", "--all", "--baseline", "custom.tsv", "--output", "report.tsv", code=1)
+        self.assertIn("broken.md", (self.root / "report.tsv").read_text(encoding="utf-8"))
+
     def test_init_force_and_link_guards(self):
         config = self.write("docs/kb-guard.json", '{"editable":[]}')
         self.cli("init", "--dir", "docs")
