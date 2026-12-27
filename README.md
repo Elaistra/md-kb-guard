@@ -29,6 +29,9 @@ python3 -B -X utf8 -m md_kb_guard check --all
 python3 -B -X utf8 -m md_kb_guard baseline
 python3 -B -X utf8 -m md_kb_guard check --all --baseline .kb-guard-baseline.tsv
 
+# Show only the new failures that block this check
+python3 -B -X utf8 -m md_kb_guard check --all --baseline .kb-guard-baseline.tsv --only-blocking
+
 # 4. Preview a move, then apply safely with auto-rewrite & rollback protection
 python3 -B -X utf8 -m md_kb_guard move docs/start.md "guides/First page.md"
 python3 -B -X utf8 -m md_kb_guard move docs/start.md "guides/First page.md" --apply
@@ -39,6 +42,12 @@ python3 -B -X utf8 -m md_kb_guard install-hook --repo .
 
 Use a separate file such as `--output report.tsv` for check results. `check` exits with code `2` if the output would overwrite the default or configured baseline, or the file passed to `--baseline`.
 
+`check --only-blocking` keeps only new `dead` and `anchor_missing` rows from editable files. Omit `--baseline` to see all such failures. The flag works with `--all`, `--files` and `--staged` and leaves exit codes unchanged. A passing check prints the TSV header alone or `[]` with `--format json`. Omit the flag for the full report, including warnings, read-only rows and known failures.
+
+For a few pages, use `check --files docs/start.md docs/faq.md`. Both `check` and `baseline` resolve paths from the current directory. From a parent directory, use `check --repo notes --files notes/index.md`. With `--repo`, Markdown paths outside the configured scope cause an error. Inside Git, `--repo DIR` selects the containing repository root, so `--all` can still scan the whole repository.
+
+A directory or missing file outside the exclusions stops the whole list with exit code `2` before any report or baseline is written. Existing non-Markdown files and excluded paths are skipped, but none of the listed inputs can be used as an output. To guard against accidentally clearing an existing baseline, `baseline --files` requires at least one editable Markdown file.
+
 ## Quick Reference for AI Agents
 
 - **When to use**: Before committing Markdown changes, after renaming/moving docs or headings, or when auditing a local knowledge base / `AGENTS.md` tree.
@@ -48,7 +57,7 @@ Use a separate file such as `--output report.tsv` for check results. `check` exi
 | Command | Purpose | Key Flags |
 | :--- | :--- | :--- |
 | `md-kb-guard init` | Create minimal `kb-guard.json` | `--dir DIR`, `--force` |
-| `md-kb-guard check` | Verify local links & `#anchors` | `--all \| --files ... \| --staged`, `--repo DIR`, `--baseline FILE`, `--format tsv\|json`, `--output FILE`, `--check-code-paths` |
+| `md-kb-guard check` | Verify local links & `#anchors` | `--all \| --files ... \| --staged`, `--repo DIR`, `--baseline FILE`, `--only-blocking`, `--format tsv\|json`, `--output FILE`, `--check-code-paths` |
 | `md-kb-guard baseline` | Export current editable failures as portable relative TSV | `--all \| --files ...`, `--repo DIR`, `--output FILE` |
 | `md-kb-guard move` | Preview or apply safe move with link rewriting | `SRC DST [--apply]`, `--manifest TSV` (preview only), `--baseline FILE` |
 | `md-kb-guard install-hook` | Install portable Git `pre-commit` hook (worktree-safe) | `--repo DIR`, `--config FILE`, `--baseline FILE` |
