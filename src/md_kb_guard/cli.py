@@ -9,7 +9,7 @@ from pathlib import Path
 from . import hook, mover
 from .checker import Checker, baseline_rows, blocking, read_baseline, repo_root, tsv
 from .paths import absolute, atomic_write, snapshot, unsafe_path
-from .scope import Scope
+from .scope import MARKDOWN, PRIVATE_NAME, Scope
 
 
 def parser():
@@ -23,18 +23,24 @@ def parser():
             continue
         sub.add_argument("--config", type=Path)
         if name != "move":
-            sub.add_argument("--repo", type=Path)
+            sub.add_argument("--repo", type=Path, help="use the Git root containing DIR, or DIR outside Git",
+                             metavar="DIR")
         if name != "baseline":
             sub.add_argument("--baseline", type=Path)
         if name in ("check", "baseline"):
             mode = sub.add_mutually_exclusive_group(required=name == "check")
             mode.add_argument("--all", action="store_true")
-            mode.add_argument("--files", nargs="+", type=Path)
+            file_help = "files relative to the current directory, even with --repo. Directories are invalid."
+            if name == "baseline":
+                file_help += " Include at least one editable Markdown file."
+            mode.add_argument("--files", nargs="+", type=Path, metavar="FILE", help=file_help)
             sub.add_argument("--output", type=Path)
             if name == "check":
                 mode.add_argument("--staged", action="store_true")
                 sub.add_argument("--format", choices=("tsv", "json"), default="tsv")
                 sub.add_argument("--check-code-paths", action="store_true")
+                sub.add_argument("--only-blocking", action="store_true",
+                                 help="show only editable failures outside the baseline that cause exit 1")
         elif name == "move":
             sub.add_argument("paths", nargs="*", type=Path, metavar="PATH")
             sub.add_argument("--manifest", type=Path)
@@ -71,26 +77,72 @@ def move(args, scope):
     print(f"{'Applied' if args.apply else 'Preview'}: {len(changes)} Markdown rewrites")
 
 
+def explicit_files(args, scope):
+    files = []
+    has_editable = False
+    for item in args.files:
+        path = absolute(item)
+        area = scope.region(path)
+        if area == "ignored" or PRIVATE_NAME.search(path.name):
+            continue
+        markdown = path.suffix.lower() in MARKDOWN
+        if args.repo and area == "outside" and markdown:
+            raise ValueError(f"--files path is outside the configured scope: {path}. "
+                             "Paths start at the current directory. Pass a path within the --repo scope.")
+        if unsafe_path(path):
+            raise ValueError(f"Unsafe --files path: {path}")
+        if path.is_dir():
+            raise ValueError(f"--files received a directory: {path}. "
+                             "List Markdown files or use --all for the entire configured scope.")
+        if not path.is_file():
+            raise ValueError(f"--files requires an existing file: {path}")
+        if markdown:
+            files.append(path)
+            if area == "editable":
+                has_editable = True
+    if args.command == "baseline" and not has_editable:
+        raise ValueError("baseline --files requires at least one editable Markdown file.")
+    return files
+
+
+def same_destination(output, source):
+    if source is None:
+        return False
+    if output == source:
+        return True
+    try:
+        return output.samefile(source)  # Also covers case-insensitive volumes on macOS.
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
 def report(args, scope, repo):
     exporting = args.command == "baseline"
     base_root = repo if args.repo else scope.base
     output = absolute(args.output) if args.output else scope.baseline if exporting else None
     baseline_path = absolute(args.baseline) if not exporting and args.baseline else None
-    if output and not exporting and output in (scope.baseline, baseline_path):
+    if output and not exporting and any(same_destination(output, p) for p in (scope.baseline, baseline_path)):
         raise ValueError("Choose a different --output file. A check report cannot overwrite a baseline.")
-    if output and (output == scope.file or output.suffix.lower() in (".md", ".markdown")):
+    if output and (same_destination(output, scope.file) or output.suffix.lower() in MARKDOWN):
         raise ValueError("Output must be separate from configuration and Markdown sources")
+    if output and args.files and any(same_destination(output, absolute(p)) for p in args.files):
+        raise ValueError("Output must be separate from all --files inputs, including non-Markdown files")
+    files = explicit_files(args, scope) if args.files else None
     expected = snapshot(output) if output else None
-    files = [absolute(f) for f in args.files] if args.files else None
     checker = Checker(scope, repo, getattr(args, "staged", False),
                       getattr(args, "check_code_paths", False))
-    rows = list(checker.check(files))
     result = 0
     if exporting:
-        text = tsv(baseline_rows(rows, base_root))
+        text = tsv(baseline_rows(checker.check(files), base_root))
     else:
         baseline = read_baseline(baseline_path, base_root)
-        result = int(any(blocking(row, baseline, base_root) for row in rows))
+        rows = []
+        for row in checker.check(files):
+            if blocking(row, baseline, base_root):
+                result = 1
+            elif args.only_blocking:
+                continue
+            rows.append(row)
         text = json.dumps(rows, ensure_ascii=False, indent=2) + "\n" if args.format == "json" else tsv(rows)
     if output:
         atomic_write(output, text.encode(), expected)

@@ -85,6 +85,8 @@ class Staged(Project):
         self.git("add", "docs")
         self.write("docs/a.md", "# Overview")
         self.assertEqual([r["status"] for r in self.check(1)], ["anchor_missing", "ok"])
+        report = self.cli("check", "--staged", "--only-blocking", "--format", "json", code=1)
+        self.assertEqual([r["status"] for r in json.loads(report)], ["anchor_missing"])
 
     def test_staged_delete_and_add_directory(self):
         self.git("commit", "-qm", "base")

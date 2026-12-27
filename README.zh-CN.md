@@ -29,6 +29,9 @@ python3 -B -X utf8 -m md_kb_guard check --all
 python3 -B -X utf8 -m md_kb_guard baseline
 python3 -B -X utf8 -m md_kb_guard check --all --baseline .kb-guard-baseline.tsv
 
+# 可选，只列出本次会阻断提交的新增错误
+python3 -B -X utf8 -m md_kb_guard check --all --baseline .kb-guard-baseline.tsv --only-blocking
+
 # 4. 先预览搬家改写，确认无误再 --apply 执行
 python3 -B -X utf8 -m md_kb_guard move docs/start.md "guides/入门说明.md"
 python3 -B -X utf8 -m md_kb_guard move docs/start.md "guides/入门说明.md" --apply
@@ -39,6 +42,12 @@ python3 -B -X utf8 -m md_kb_guard install-hook --repo .
 
 保存检查报告时请另选文件，例如 `--output report.tsv`。如果报告路径与当前默认基线（可由 `baseline_file` 配置）或 `--baseline` 指定的文件相同，`check` 会返回退出码 `2`，保留原文件。
 
+`check --only-blocking` 只列出可编辑区内基线以外的 `dead` 和 `anchor_missing`。省略 `--baseline` 就会显示可编辑区的所有这类错误。该参数可搭配 `--all`、`--files` 或 `--staged`，退出码保持不变。检查通过时 TSV 只保留表头，`--format json` 输出 `[]`。去掉该参数即可查看完整报告，包括警告、只读区和已知错误。
+
+只查几篇文档时，用 `check --files docs/start.md docs/faq.md`。`check` 和 `baseline` 都按当前工作目录解析路径。从上一级运行时应写成 `check --repo notes --files notes/index.md`。显式指定 `--repo` 后，传入配置范围以外的 Markdown 文件会报错。在 Git 仓库内，`--repo DIR` 会定位到所在仓库的根目录，即使传入子目录，`--all` 也可能扫描整个仓库。
+
+排除规则以外的路径中只要有目录或缺失文件，整批就会返回退出码 `2`，保留原报告和基线。已有的非 Markdown 文件和被排除的路径会跳过检查。即便如此，列出的任何输入文件都不能用作输出。为防止误清空基线，`baseline --files` 至少要包含一篇可编辑的 Markdown 文档。
+
 ## 给 AI Agent 的快速速查
 
 - **什么时候用**：修改或移动 Markdown 文档后、整理知识库目录前、或提交 Git 前核查 `AGENTS.md` / 文档库是否存在断链或缺失锚点。
@@ -48,7 +57,7 @@ python3 -B -X utf8 -m md_kb_guard install-hook --repo .
 | 子命令 | 作用 | 常用参数 |
 | :--- | :--- | :--- |
 | `md-kb-guard init` | 生成极简 `kb-guard.json` | `--dir DIR`, `--force` |
-| `md-kb-guard check` | 校验本地链接与 `#锚点` | `--all \| --files ... \| --staged`, `--repo DIR`, `--baseline FILE`, `--format tsv\|json`, `--output FILE`, `--check-code-paths` |
+| `md-kb-guard check` | 校验本地链接与 `#锚点` | `--all \| --files ... \| --staged`, `--repo DIR`, `--baseline FILE`, `--only-blocking`, `--format tsv\|json`, `--output FILE`, `--check-code-paths` |
 | `md-kb-guard baseline` | 将可编辑区现有报错导出为相对路径 TSV 基线 | `--all \| --files ...`, `--repo DIR`, `--output FILE` |
 | `md-kb-guard move` | 预览或执行安全搬家与全库引用改写 | `SRC DST [--apply]`, `--manifest TSV`（仅批量预览）, `--baseline FILE` |
 | `md-kb-guard install-hook` | 安装跨平台 Git `pre-commit`（兼容 worktree） | `--repo DIR`, `--config FILE`, `--baseline FILE` |
