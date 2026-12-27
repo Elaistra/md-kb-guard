@@ -37,6 +37,8 @@ python3 -B -X utf8 -m md_kb_guard move docs/start.md "guides/First page.md" --ap
 python3 -B -X utf8 -m md_kb_guard install-hook --repo .
 ```
 
+Use a separate file such as `--output report.tsv` for check results. `check` exits with code `2` if the output would overwrite the default or configured baseline, or the file passed to `--baseline`.
+
 ## Quick Reference for AI Agents
 
 - **When to use**: Before committing Markdown changes, after renaming/moving docs or headings, or when auditing a local knowledge base / `AGENTS.md` tree.

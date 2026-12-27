@@ -19,7 +19,7 @@ class Project(unittest.TestCase):
         self.root = Path(folder.name).resolve()
         self.env = dict(os.environ, PYTHONPATH=str(SRC), PYTHONDONTWRITEBYTECODE="1",
                         KB_GUARD_PYTHON=Path(sys.executable).as_posix(),
-                        GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                        GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_COUNT="0",
                         GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.org",
                         GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.org")
         override = patch.dict(os.environ, self.env)

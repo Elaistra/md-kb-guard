@@ -37,6 +37,8 @@ python3 -B -X utf8 -m md_kb_guard move docs/start.md "guides/入门说明.md" --
 python3 -B -X utf8 -m md_kb_guard install-hook --repo .
 ```
 
+保存检查报告时请另选文件，例如 `--output report.tsv`。如果报告路径与当前默认基线（可由 `baseline_file` 配置）或 `--baseline` 指定的文件相同，`check` 会返回退出码 `2`，保留原文件。
+
 ## 给 AI Agent 的快速速查
 
 - **什么时候用**：修改或移动 Markdown 文档后、整理知识库目录前、或提交 Git 前核查 `AGENTS.md` / 文档库是否存在断链或缺失锚点。

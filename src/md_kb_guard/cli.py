@@ -75,6 +75,9 @@ def report(args, scope, repo):
     exporting = args.command == "baseline"
     base_root = repo if args.repo else scope.base
     output = absolute(args.output) if args.output else scope.baseline if exporting else None
+    baseline_path = absolute(args.baseline) if not exporting and args.baseline else None
+    if output and not exporting and output in (scope.baseline, baseline_path):
+        raise ValueError("Choose a different --output file. A check report cannot overwrite a baseline.")
     if output and (output == scope.file or output.suffix.lower() in (".md", ".markdown")):
         raise ValueError("Output must be separate from configuration and Markdown sources")
     expected = snapshot(output) if output else None
@@ -86,7 +89,7 @@ def report(args, scope, repo):
     if exporting:
         text = tsv(baseline_rows(rows, base_root))
     else:
-        baseline = read_baseline(absolute(args.baseline) if args.baseline else None, base_root)
+        baseline = read_baseline(baseline_path, base_root)
         result = int(any(blocking(row, baseline, base_root) for row in rows))
         text = json.dumps(rows, ensure_ascii=False, indent=2) + "\n" if args.format == "json" else tsv(rows)
     if output:
